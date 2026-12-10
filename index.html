@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COLREGs 제34·35조 신호 트레이너</title>
+<style>
+:root{
+  --bg:#06111c; --card:#0f2437; --card2:#132c44; --line:#22425f; --text:#e8f1fa; --mut:#8ea8c1;
+  --acc:#3fb6ff; --ok:#2fd28a; --bad:#ff5d6c; --warn:#ffd24a; --bell:#e8a33d; --gong:#c77dff;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  background:radial-gradient(1200px 700px at 50% -15%,#15385c 0%,var(--bg) 60%) fixed;
+  color:var(--text);min-height:100vh;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+}
+button{font-family:inherit;cursor:pointer}
+.wrap{max-width:900px;margin:0 auto;padding:18px 16px 40px}
+
+/* header */
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0;letter-spacing:-.3px}
+h1 small{display:block;font-size:12px;color:var(--mut);font-weight:500;margin-top:3px}
+.tabs{display:flex;gap:6px;background:#0b1b2b;padding:4px;border-radius:12px;border:1px solid var(--line)}
+.tabs button{border:0;background:transparent;color:var(--mut);padding:8px 14px;border-radius:9px;font-weight:700;font-size:14px}
+.tabs button.on{background:var(--acc);color:#04121f}
+.tools{display:flex;gap:6px}
+.ghost{border:1px solid var(--line);background:#0b1b2b;color:var(--text);padding:8px 12px;border-radius:10px;font-size:13px;font-weight:600}
+.ghost:hover{border-color:var(--acc)}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.stat b{display:block;font-size:18px}
+.stat span{font-size:11px;color:var(--mut)}
+.bar{height:5px;background:#0b1b2b;border-radius:9px;overflow:hidden;margin-bottom:14px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--ok));width:0;transition:width .3s}
+
+/* question card */
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:12px}
+.qhead{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.badge{font-size:12px;font-weight:800;padding:4px 9px;border-radius:7px;background:var(--acc);color:#04121f}
+.badge.r35{background:#9b8cff}
+.tag{font-size:12px;padding:4px 9px;border-radius:7px;background:#0b1b2b;border:1px solid var(--line);color:var(--mut)}
+.qtext{font-size:20px;font-weight:700;line-height:1.5;letter-spacing:-.3px;margin:4px 0 10px;word-break:keep-all}
+.ask{font-size:14px;color:var(--mut)}
+.ask b{color:var(--warn)}
+
+/* display */
+.display{background:#071523;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.indic{display:flex;gap:14px;justify-content:flex-end;font-size:12px;color:var(--mut);margin-bottom:8px}
+.ind{display:flex;align-items:center;gap:6px;transition:color .1s}
+.ind .dot{width:14px;height:14px;border-radius:50%;background:#1b3149;border:1px solid #2b4a68;transition:all .08s}
+.ind.on{color:var(--text)}
+#indHorn.on .dot{background:var(--acc);box-shadow:0 0 14px var(--acc)}
+#indLamp.on .dot{background:#fffbe0;box-shadow:0 0 22px 6px #fff2a8}
+#indBell.on .dot{background:var(--bell);box-shadow:0 0 14px var(--bell)}
+#indGong.on .dot{background:var(--gong);box-shadow:0 0 14px var(--gong)}
+.seqbox{min-height:58px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.placeholder{color:#557394;font-size:14px}
+
+/* tokens */
+.tk{display:inline-flex;align-items:center;justify-content:center;height:30px;border-radius:999px;font-weight:800;font-size:13px;flex:none;animation:pop .18s ease-out;transition:transform .1s,box-shadow .1s}
+.tk.S{width:30px;background:var(--acc)}
+.tk.L{width:104px;background:var(--acc)}
+.tk.F{width:30px;background:var(--warn);color:#2b2200}
+.tk.B{width:34px;background:var(--bell);font-size:15px}
+.tk.R{padding:0 12px;background:var(--bell);color:#2a1500}
+.tk.G{padding:0 12px;background:var(--gong);color:#1d0530}
+.tk.on{transform:scale(1.18);box-shadow:0 0 0 3px #fff,0 0 18px #fff}
+.mini .tk{height:20px;font-size:11px;animation:none}
+.mini .tk.S{width:20px}.mini .tk.L{width:66px}.mini .tk.F{width:20px}.mini .tk.B{width:24px;font-size:11px}
+.mini .tk.R,.mini .tk.G{padding:0 8px}
+.mini{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+
+/* pad */
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
+.key{position:relative;border:1px solid var(--line);background:#0d2236;color:var(--text);border-radius:14px;padding:14px 8px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;font-weight:800;font-size:15px;transition:transform .06s,background .15s,border-color .15s}
+.key:hover{border-color:var(--acc);background:#11304b}
+.key:active,.key.hit{transform:scale(.95);background:#16405f}
+.key .kbd{position:absolute;top:6px;right:8px;font-size:10px;color:#6e8aa6;font-weight:600}
+.key .vis{height:22px;display:flex;align-items:center}
+.key .sub{font-size:11px;color:var(--mut);font-weight:500}
+.key:disabled{opacity:.4;cursor:not-allowed}
+.vis .s{width:22px;height:22px;border-radius:50%;background:var(--acc)}
+.vis .l{width:84px;height:22px;border-radius:99px;background:var(--acc)}
+.vis .f{font-size:22px;color:var(--warn);text-shadow:0 0 10px #ffd24a88}
+.vis .e{font-size:20px}
+.actions{display:grid;grid-template-columns:1fr 1fr 1fr 1.6fr;gap:10px}
+.act{border:1px solid var(--line);background:#0b1b2b;color:var(--text);border-radius:12px;padding:12px 6px;font-weight:700;font-size:14px}
+.act:hover{border-color:var(--acc)}
+.act.primary{background:var(--acc);border-color:var(--acc);color:#04121f}
+.act.primary:hover{filter:brightness(1.1)}
+.act:disabled{opacity:.4;cursor:not-allowed}
+.act small{display:block;font-size:10px;opacity:.7;font-weight:500}
+
+/* feedback */
+.fb{border-radius:16px;padding:16px 18px;margin-bottom:12px;border:1px solid;animation:pop .2s ease-out}
+.fb.ok{background:#0c2b22;border-color:#1f6b4d}
+.fb.bad{background:#2e1218;border-color:#7a2b37}
+.fb h3{margin:0 0 10px;font-size:18px}
+.fb.ok h3{color:var(--ok)}.fb.bad h3{color:var(--bad)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:8px 0}
+.lbl{font-size:12px;color:var(--mut);width:52px;flex:none}
+.desc{font-size:13px;color:var(--mut)}
+.ex{margin-top:10px;font-size:14px;line-height:1.65;background:#00000030;border-radius:10px;padding:10px 12px;word-break:keep-all}
+.ex b{color:var(--warn)}
+.fbbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.hint{font-size:13px;color:var(--warn);margin-top:8px}
+
+/* summary */
+.sum h2{margin:0 0 6px}
+.big{font-size:44px;font-weight:900;margin:6px 0}
+.wlist{margin:12px 0;display:flex;flex-direction:column;gap:8px}
+.witem{background:#0b1b2b;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+.witem .mini{margin-top:6px}
+
+/* modal */
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto;z-index:10}
+.modal.open{display:flex}
+.mbox{background:var(--card);border:1px solid var(--line);border-radius:16px;max-width:860px;width:100%;padding:18px}
+.mbox h2{margin:0 0 4px;font-size:18px}
+.mbox h4{margin:18px 0 8px;color:var(--acc)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:middle}
+th{color:var(--mut);font-weight:600}
+td.cl{color:var(--warn);white-space:nowrap;font-weight:700}
+.note{font-size:12px;color:var(--mut);line-height:1.6}
+footer{text-align:center;font-size:12px;color:#5d7a96;margin-top:16px;line-height:1.6}
+
+@media (max-width:560px){
+  .qtext{font-size:17px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .actions{grid-template-columns:1fr 1fr}
+  .tk.L{width:80px}.vis .l{width:64px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>⚓ COLREGs 제34·35조 신호 트레이너
+      <small>조종·경고신호(제34조) · 제한된 시계 안에서의 음향신호(제35조)</small></h1>
+    <div class="tabs" id="tabs">
+      <button data-mode="all" class="on">전체</button>
+      <button data-mode="34">제34조</button>
+      <button data-mode="35">제35조</button>
+    </div>
+    <div class="tools">
+      <button class="ghost" id="btnTable">📋 신호표</button>
+      <button class="ghost" id="btnMute">🔊 소리</button>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><b id="stProg">0 / 0</b><span>진행</span></div>
+    <div class="stat"><b id="stScore">0</b><span>이번 라운드 정답 (첫 시도)</span></div>
+    <div class="stat"><b id="stStreak">0</b><span>🔥 연속 정답</span></div>
+    <div class="stat"><b id="stBest">0</b><span>최고 연속</span></div>
+  </div>
+  <div class="bar"><i id="barFill"></i></div>
+
+  <div id="main"></div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="mbox">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <h2>📋 제34조 · 제35조 신호표</h2>
+      <button class="ghost" id="btnClose">닫기 ✕</button>
+    </div>
+    <p class="note">단음 ● = 약 1초 / 장음 ━ = 4~6초 (제32조). 트레이너의 재생 시간은 학습용으로 줄여 놓았습니다.</p>
+    <div id="tableBody"></div>
+  </div>
+</div>
+
+<script>
+/* ===================== 신호 정의 ===================== */
+const TOK = {S:'단음', L:'장음', F:'섬광', B:'종 1타', R:'종 연타(약 5초)', G:'징 연타(약 5초)'};
+const KEYMAP = {KeyS:'S',Digit1:'S',Numpad1:'S',KeyL:'L',Digit2:'L',Numpad2:'L',KeyF:'F',Digit3:'F',Numpad3:'F',
+                KeyB:'B',Digit4:'B',Numpad4:'B',KeyR:'R',Digit5:'R',Numpad5:'R',KeyG:'G',Digit6:'G',Numpad6:'G'};
+
+/* ===================== 문제 은행 ===================== */
+const EX = {
+  a:'<b>제34조(a)</b> 서로 시계 안에 있는 항행 중인 동력선이 이 규칙에 따라 조종할 때: <br>우현 변침 = 단음 1회 / 좌현 변침 = 단음 2회 / 기관 후진 = 단음 3회.',
+  b:'<b>제34조(b)</b> 기적신호를 발광신호로 보충할 수 있다. 섬광 약 1초, 섬광 사이 간격 약 1초, 연속 신호 간 간격 10초 이상. <br>우현 = 섬광 1회 / 좌현 = 섬광 2회 / 후진 = 섬광 3회. 등화는 최소 5해리에서 보이는 백색 전주등.',
+  ci:'<b>제34조(c)(i)</b> 좁은 수로·항로에서 서로 시계 안에 있을 때 추월하려는 선박: <br>상대의 우현 쪽 추월 = 장음 2회 + 단음 1회 / 좌현 쪽 추월 = 장음 2회 + 단음 2회.',
+  cii:'<b>제34조(c)(ii)</b> 추월당하는 선박이 추월에 동의할 때: 장음 → 단음 → 장음 → 단음 순으로 1회씩.',
+  d:'<b>제34조(d)</b> 서로 시계 안에서 접근하는 선박이 상대의 의도·동작을 이해할 수 없거나, 상대가 충돌을 피하기 위한 충분한 동작을 취하는지 의심스러울 때: <br>단음 <b>5회 이상</b>을 급속히 울린다. 섬광 5회 이상의 급속한 발광신호로 보충할 수 있다.',
+  e:'<b>제34조(e)</b> 장애물 때문에 다른 선박을 볼 수 없는 수로의 굽은 곳 등에 접근할 때 장음 1회. <br>굽은 곳 너머에서 그 신호를 들은 선박도 장음 1회로 응답한다.',
+  c35:'<b>제35조(c)</b> 조종불능선·조종제한선·흘수제약선·범선·어로에 종사 중인 선박·다른 선박을 끌거나 밀고 있는 선박: <br><b>2분을 넘지 않는 간격</b>으로 장음 1회 + 단음 2회.',
+  d35:'<b>제35조(d)</b> 정박 중 어로에 종사하는 선박, 정박 중 작업을 하는 조종제한선은 (g)의 정박신호 대신 (c)의 신호(장음 1회 + 단음 2회)를 울린다.',
+  f35:'<b>제35조(f)</b> 미는 선박과 밀리는 선박이 단단히 결합되어 하나의 복합체를 이루면 동력선으로 보고 (a) 또는 (b)의 신호를 울린다.',
+  g35:'<b>제35조(g)</b> 정박선: <b>1분을 넘지 않는 간격</b>으로 약 5초간 종을 빠르게 울린다. <br>길이 100m 이상: 앞부분에서 종을 울리고, 그 직후 뒷부분에서 징을 약 5초간 빠르게 울린다.',
+  h35:'<b>제35조(h)</b> 얹혀 있는(좌초) 선박: (g)의 종 신호(필요시 징)에 더하여, 종을 빠르게 울리기 <b>직전과 직후</b>에 종을 분명히 <b>3번</b> 친다. 적절한 기적신호를 추가로 울릴 수 있다.',
+  k35:'<b>제35조(k)</b> 도선 업무 중인 도선선은 (a)·(b)·(g)의 신호에 추가하여 <b>단음 4회</b>의 식별신호를 울릴 수 있다.'
+};
+const SEE = ['서로 시계 안'], RV = ['제한된 시계'];
+const QS = [
+  // ---------- 제34조 ----------
+  {r:34,c:'(a)(i)',  t:'우현 변침',               tags:[...SEE,'항행 중 동력선'], q:'항행 중인 동력선이 침로를 <u>우현 쪽</u>으로 변경하고 있다.', ask:'음향신호', a:'S', ex:EX.a},
+  {r:34,c:'(a)(ii)', t:'좌현 변침',               tags:[...SEE,'항행 중 동력선'], q:'항행 중인 동력선이 침로를 <u>좌현 쪽</u>으로 변경하고 있다.', ask:'음향신호', a:'SS', ex:EX.a},
+  {r:34,c:'(a)(iii)',t:'기관 후진',               tags:[...SEE,'항행 중 동력선'], q:'항행 중인 동력선이 <u>기관을 후진</u>으로 사용하고 있다.', ask:'음향신호', a:'SSS', ex:EX.a},
+  {r:34,c:'(b)(i)',  t:'우현 변침 (발광)',         tags:[...SEE,'항행 중 동력선'], q:'우현으로 변침하면서 기적신호를 <u>발광신호로 보충</u>하려 한다.', ask:'발광신호', a:'F', ex:EX.b},
+  {r:34,c:'(b)(ii)', t:'좌현 변침 (발광)',         tags:[...SEE,'항행 중 동력선'], q:'좌현으로 변침하면서 기적신호를 <u>발광신호로 보충</u>하려 한다.', ask:'발광신호', a:'FF', ex:EX.b},
+  {r:34,c:'(b)(iii)',t:'기관 후진 (발광)',         tags:[...SEE,'항행 중 동력선'], q:'기관을 후진하면서 기적신호를 <u>발광신호로 보충</u>하려 한다.', ask:'발광신호', a:'FFF', ex:EX.b},
+  {r:34,c:'(c)(i)',  t:'좁은 수로 – 우현 쪽 추월', tags:[...SEE,'좁은 수로'], q:'좁은 수로에서 앞선 선박의 <u>우현 쪽</u>으로 추월하려 한다.', ask:'음향신호', a:'LLS', ex:EX.ci},
+  {r:34,c:'(c)(i)',  t:'좁은 수로 – 좌현 쪽 추월', tags:[...SEE,'좁은 수로'], q:'좁은 수로에서 앞선 선박의 <u>좌현 쪽</u>으로 추월하려 한다.', ask:'음향신호', a:'LLSS', ex:EX.ci},
+  {r:34,c:'(c)(ii)', t:'추월 동의',               tags:[...SEE,'좁은 수로','추월당하는 선박'], q:'좁은 수로에서 뒤따르는 선박이 장음 2회·단음 1회를 울렸다. 나는 추월당하는 선박이며 <u>이에 동의</u>한다.', ask:'음향신호', a:'LSLS', ex:EX.cii},
+  {r:34,c:'(c)(ii)·(d)', t:'추월에 의문',         tags:[...SEE,'좁은 수로','추월당하는 선박'], q:'좁은 수로에서 뒤따르는 선박의 추월 신호를 들었으나, 그 추월이 안전한지 <u>의심스럽다</u>.', ask:'음향신호', a:'SSSSS', min5:true, ex:EX.d+'<br>추월당하는 선박이 의문이 있으면 (c)(ii) 동의신호 대신 (d)의 의문신호를 울릴 수 있다.'},
+  {r:34,c:'(d)',     t:'의문·경고신호',            tags:[...SEE,'접근 중'], q:'접근하는 상대선의 의도를 이해할 수 없고, 상대가 충돌을 피하기 위한 충분한 동작을 취하는지 <u>의심스럽다</u>.', ask:'음향신호', a:'SSSSS', min5:true, ex:EX.d},
+  {r:34,c:'(d)',     t:'의문·경고신호 (발광)',     tags:[...SEE,'접근 중'], q:'상대선의 동작이 의심스러워 의문신호를 울리면서 이를 <u>발광신호로 보충</u>하려 한다.', ask:'발광신호', a:'FFFFF', min5:true, ex:EX.d},
+  {r:34,c:'(e)',     t:'굽은 곳 접근',             tags:['좁은 수로','굽은 곳'], q:'좁은 수로의 <u>굽은 곳</u>에 접근 중이다. 장애물 때문에 반대편 선박이 보이지 않는다.', ask:'음향신호', a:'L', ex:EX.e},
+  {r:34,c:'(e)',     t:'굽은 곳 – 응답',           tags:['좁은 수로','굽은 곳'], q:'굽은 곳 너머에서 접근하는 선박의 <u>장음 1회를 들었다</u>.', ask:'응답 음향신호', a:'L', ex:EX.e},
+
+  // ---------- 제35조 ----------
+  {r:35,c:'(a)', t:'동력선 – 대수속력 있음',     tags:[...RV,'항행 중'], q:'동력선이 항행 중이며 <u>대수속력이 있다</u>.', ask:'음향신호', a:'L', ex:'<b>제35조(a)</b> 대수속력이 있는 항행 중인 동력선: <b>2분을 넘지 않는 간격</b>으로 장음 1회.'},
+  {r:35,c:'(b)', t:'동력선 – 정지(대수속력 없음)', tags:[...RV,'항행 중'], q:'동력선이 항행 중이지만 정지하여 <u>대수속력이 없다</u>.', ask:'음향신호', a:'LL', ex:'<b>제35조(b)</b> 항행 중이나 정지하여 대수속력이 없는 동력선: <b>2분을 넘지 않는 간격</b>으로 장음 2회 (장음 사이 약 2초).'},
+  {r:35,c:'(c)', t:'조종불능선',                 tags:[...RV,'항행 중'], q:'<u>조종불능선</u>이 항행 중이다.', ask:'음향신호', a:'LSS', ex:EX.c35},
+  {r:35,c:'(c)', t:'조종제한선',                 tags:[...RV,'항행 중'], q:'준설 작업 중인 <u>조종제한선</u>이 항행 중이다.', ask:'음향신호', a:'LSS', ex:EX.c35},
+  {r:35,c:'(c)', t:'흘수제약선',                 tags:[...RV,'항행 중'], q:'<u>흘수제약선</u>이 항행 중이다.', ask:'음향신호', a:'LSS', ex:EX.c35},
+  {r:35,c:'(c)', t:'범선',                       tags:[...RV,'항행 중'], q:'<u>범선</u>이 항행 중이다.', ask:'음향신호', a:'LSS', ex:EX.c35},
+  {r:35,c:'(c)', t:'어로 종사 선박',             tags:[...RV,'항행 중'], q:'트롤망으로 <u>어로에 종사</u> 중인 선박이 항행 중이다.', ask:'음향신호', a:'LSS', ex:EX.c35},
+  {r:35,c:'(c)', t:'예인선(끌거나 미는 선박)',    tags:[...RV,'항행 중'], q:'다른 선박을 <u>끌고 있는</u> 동력선이다.', ask:'음향신호', a:'LSS', ex:EX.c35},
+  {r:35,c:'(d)', t:'정박 중 어로 선박',           tags:[...RV,'정박'], q:'<u>정박</u>하여 어로 작업 중인 선박이다.', ask:'음향신호', a:'LSS', ex:EX.d35},
+  {r:35,c:'(d)', t:'정박 중 작업하는 조종제한선', tags:[...RV,'정박'], q:'<u>정박</u>하여 작업 중인 조종제한선이다.', ask:'음향신호', a:'LSS', ex:EX.d35},
+  {r:35,c:'(e)', t:'피예인선(승무원 있음)',       tags:[...RV,'항행 중','예인열'], q:'끌려가고 있는 선박(예인열의 맨 마지막 선박)이며 <u>승무원이 타고 있다</u>.', ask:'음향신호', a:'LSSS', ex:'<b>제35조(e)</b> 끌려가는 선박(여러 척이면 맨 마지막 선박)에 승무원이 있으면: <b>2분을 넘지 않는 간격</b>으로 장음 1회 + 단음 3회. 가능하면 예인선의 신호 직후에 울린다.'},
+  {r:35,c:'(f)', t:'결합 복합체 – 대수속력 있음', tags:[...RV,'항행 중'], q:'미는 선박과 밀리는 선박이 단단히 결합된 <u>복합체</u>이며 대수속력이 있다.', ask:'음향신호', a:'L', ex:EX.f35},
+  {r:35,c:'(f)', t:'결합 복합체 – 정지',          tags:[...RV,'항행 중'], q:'미는 선박과 밀리는 선박이 단단히 결합된 <u>복합체</u>이며 정지하여 대수속력이 없다.', ask:'음향신호', a:'LL', ex:EX.f35},
+  {r:35,c:'(g)', t:'정박선 (100m 미만)',          tags:[...RV,'정박'], q:'길이 <u>50m</u> 선박이 정박 중이다.', ask:'종·징 신호', a:'R', ex:EX.g35},
+  {r:35,c:'(g)', t:'정박선 (100m 이상)',          tags:[...RV,'정박'], q:'길이 <u>150m</u> 선박이 정박 중이다.', ask:'종·징 신호', a:'RG', ex:EX.g35},
+  {r:35,c:'(g)', t:'정박선 – 추가 경고신호',      tags:[...RV,'정박'], q:'정박 중인 선박이다. 종 신호에 더해, 접근하는 선박에 자선의 위치와 <u>충돌 가능성을 경고</u>하려 한다.', ask:'추가 기적신호', a:'SLS', ex:'<b>제35조(g)</b> 정박선은 추가로 단음 1회 → 장음 1회 → 단음 1회를 울려 접근하는 선박에 자선의 위치와 충돌 가능성을 경고할 수 있다.'},
+  {r:35,c:'(h)', t:'얹혀 있는 선박 (100m 미만)',  tags:[...RV,'좌초'], q:'길이 <u>80m</u> 선박이 <u>얹혀(좌초) 있다</u>.', ask:'종·징 신호', a:'BBBRBBB', ex:EX.h35},
+  {r:35,c:'(h)', t:'얹혀 있는 선박 (100m 이상)',  tags:[...RV,'좌초'], q:'길이 <u>120m</u> 선박이 <u>얹혀(좌초) 있다</u>.', ask:'종·징 신호', a:'BBBRBBBG', ex:EX.h35},
+  {r:35,c:'(k)', t:'도선선 – 대수속력 있음 + 식별', tags:[...RV,'도선선'], q:'도선 업무 중인 도선선이 대수속력을 가지고 항행 중이다. <u>식별신호까지</u> 포함한다.', ask:'음향신호 (기본 + 식별)', a:'LSSSS', ex:EX.k35},
+  {r:35,c:'(k)', t:'도선선 – 정지 + 식별',        tags:[...RV,'도선선'], q:'도선 업무 중인 도선선이 항행 중이나 정지하여 대수속력이 없다. <u>식별신호까지</u> 포함한다.', ask:'음향신호 (기본 + 식별)', a:'LLSSSS', ex:EX.k35},
+  {r:35,c:'(k)', t:'도선선 – 정박 + 식별',        tags:[...RV,'도선선','정박'], q:'도선 업무 중인 길이 30m 도선선이 정박 중이다. <u>식별신호까지</u> 포함한다.', ask:'종 + 식별신호', a:'RSSSS', ex:EX.k35+'<br>정박 중이므로 (g)의 종 연타에 이어 단음 4회.'}
+];
+QS.forEach((q,i)=>q.id=i);
+
+/* ===================== 오디오 ===================== */
+let AC=null, master=null, muted=false, curHorn=null;
+function ac(){
+  if(!AC){ AC=new (window.AudioContext||window.webkitAudioContext)(); master=AC.createGain(); master.gain.value=muted?0:0.9; master.connect(AC.destination); }
+  if(AC.state==='suspended') AC.resume();
+  return AC;
+}
+const DUR = {S:0.4, L:1.5, F:0.45, B:0.28, R:2.0, G:2.0};   // 학습용 축소 길이(초)
+function horn(t0,d){
+  const c=ac();
+  if(curHorn){ try{ curHorn.gain.cancelScheduledValues(t0); curHorn.gain.setTargetAtTime(0,t0,0.02);}catch(e){} }
+  const out=c.createGain();
+  out.gain.setValueAtTime(0,t0); out.gain.linearRampToValueAtTime(0.22,t0+0.05);
+  out.gain.setValueAtTime(0.22,t0+d-0.07); out.gain.linearRampToValueAtTime(0,t0+d);
+  const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1100; lp.Q.value=3;
+  [[146,'sawtooth',0.55],[220,'sawtooth',0.3],[73,'square',0.12]].forEach(([f,type,g])=>{
+    const o=c.createOscillator(); o.type=type; o.frequency.value=f;
+    const lfo=c.createOscillator(), lg=c.createGain(); lfo.frequency.value=5.5; lg.gain.value=f*0.004;
+    lfo.connect(lg); lg.connect(o.frequency);
+    const gg=c.createGain(); gg.gain.value=g; o.connect(gg); gg.connect(lp);
+    o.start(t0); lfo.start(t0); o.stop(t0+d+0.1); lfo.stop(t0+d+0.1);
+  });
+  lp.connect(out); out.connect(master);
+  curHorn=out;
+}
+function strike(t0,base,partials,vol,decay){
+  const c=ac();
+  partials.forEach(([r,a])=>{
+    const o=c.createOscillator(); o.type='sine'; o.frequency.value=base*r;
+    const g=c.createGain(); const end=t0+decay/Math.sqrt(r);
+    g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(vol*a,t0+0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001,end);
+    o.connect(g); g.connect(master); o.start(t0); o.stop(end+0.05);
+  });
+}
+const BELL=[[1,1],[2,0.45],[2.42,0.5],[3.0,0.25],[4.2,0.15],[5.4,0.08]];
+const GONG=[[1,1],[1.52,0.6],[2.03,0.45],[2.68,0.3],[3.4,0.18],[4.1,0.1]];
+function bellStrike(t0,vol=0.28){ strike(t0,1046,BELL,vol,1.6); }
+function bellRapid(t0,d){ for(let t=0;t<d;t+=0.1) strike(t0+t,1046,BELL,0.15,0.5); }
+function gongRapid(t0,d){ for(let t=0;t<d;t+=0.16) strike(t0+t,110,GONG,0.35,1.2); }
+
+/* 시각 표시 */
+const IND={S:'indHorn',L:'indHorn',F:'indLamp',B:'indBell',R:'indBell',G:'indGong'};
+function flashInd(c,delayMs,durMs){
+  setTimeout(()=>{ const el=document.getElementById(IND[c]); if(el) el.classList.add('on'); },delayMs);
+  setTimeout(()=>{ const el=document.getElementById(IND[c]); if(el) el.classList.remove('on'); },delayMs+durMs);
+}
+function playTok(c,offset=0){
+  const t0=ac().currentTime+offset+0.02, d=DUR[c];
+  if(c==='S'||c==='L') horn(t0,d);
+  else if(c==='B') bellStrike(t0);
+  else if(c==='R') bellRapid(t0,d);
+  else if(c==='G') gongRapid(t0,d);
+  flashInd(c,offset*1000,d*1000);
+  return d;
+}
+function gapAfter(c,n){
+  if(!n) return 0;
+  if(c===n) return {S:0.35,L:0.45,F:0.5,B:0.3,R:0.4,G:0.4}[c];
+  return 0.55;
+}
+let busyUntil=0;
+function playSeq(arr,els){
+  if(!arr.length || performance.now()<busyUntil) return;
+  let t=0;
+  arr.forEach((c,i)=>{
+    const d=playTok(c,t);
+    if(els && els[i]){
+      const el=els[i];
+      setTimeout(()=>el.classList.add('on'),t*1000);
+      setTimeout(()=>el.classList.remove('on'),(t+d)*1000);
+    }
+    t+=d+gapAfter(c,arr[i+1]);
+  });
+  busyUntil=performance.now()+t*1000;
+}
+
+/* ===================== 상태 ===================== */
+const S = {mode:'all', deck:[], idx:0, input:[], answered:false, firstTry:true, hint:false,
+           roundCorrect:0, roundWrong:[], streak:0, best:+(localStorage.getItem('colregBest')||0)};
+
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function pool(){ return QS.filter(q=>S.mode==='all'||String(q.r)===S.mode); }
+function startRound(list){
+  S.deck=shuffle(list.slice()); S.idx=0; S.roundCorrect=0; S.roundWrong=[];
+  resetQ(); render();
+}
+function resetQ(){ S.input=[]; S.answered=false; S.firstTry=true; S.hint=false; }
+const cur=()=>S.deck[S.idx];
+
+/* ===================== 유틸 ===================== */
+function tokHTML(c){
+  const lab={S:'',L:'',F:'✦',B:'🔔',R:'🔔 연타',G:'징 연타'}[c];
+  return `<span class="tk ${c}" title="${TOK[c]}">${lab}</span>`;
+}
+function seqHTML(s){ return [...s].map(tokHTML).join(''); }
+function describe(q){
+  if(q.min5) return `${TOK[q.a[0]]} 5회 이상 (급속히)`;
+  const parts=[];
+  for(const ch of q.a){ const l=parts[parts.length-1]; if(l&&l.c===ch) l.n++; else parts.push({c:ch,n:1}); }
+  return parts.map(p=>(p.c==='R'||p.c==='G')&&p.n===1?TOK[p.c]:`${TOK[p.c]} ${p.n}회`).join(' → ');
+}
+function isCorrect(q,inp){
+  const s=inp.join('');
+  if(q.min5) return s.length>=5 && [...s].every(ch=>ch===q.a[0]);
+  return s===q.a;
+}
+
+/* ===================== 렌더링 ===================== */
+const $=id=>document.getElementById(id);
+function renderStats(){
+  const n=S.deck.length, done=Math.min(S.idx+(S.answered?1:0),n);
+  $('stProg').textContent=`${Math.min(S.idx+1,n)} / ${n}`;
+  $('stScore').textContent=S.roundCorrect;
+  $('stStreak').textContent=S.streak;
+  $('stBest').textContent=S.best;
+  $('barFill').style.width=(n?done/n*100:0)+'%';
+}
+function render(){
+  renderStats();
+  if(S.idx>=S.deck.length) return renderSummary();
+  const q=cur();
+  $('main').innerHTML=`
+    <div class="card">
+      <div class="qhead">
+        <span class="badge ${q.r===35?'r35':''}">제${q.r}조${S.answered?' '+q.c:''}</span>
+        ${q.tags.map(t=>`<span class="tag">${t}</span>`).join('')}
+      </div>
+      <div class="qtext">${q.q}</div>
+      <div class="ask">→ 해당하는 <b>${q.ask}</b>를 순서대로 눌러 입력하세요.</div>
+      ${S.hint&&!S.answered?`<div class="hint">💡 힌트: 신호 ${q.min5?'5개 이상':q.a.length+'개'} · 사용 신호: ${[...new Set(q.a)].map(c=>TOK[c]).join(', ')}</div>`:''}
+    </div>
+
+    <div class="display">
+      <div class="indic">
+        <span class="ind" id="indHorn"><span class="dot"></span>기적</span>
+        <span class="ind" id="indLamp"><span class="dot"></span>발광</span>
+        <span class="ind" id="indBell"><span class="dot"></span>종</span>
+        <span class="ind" id="indGong"><span class="dot"></span>징</span>
+      </div>
+      <div class="seqbox" id="seqbox">
+        ${S.input.length?seqHTML(S.input.join('')):'<span class="placeholder">아래 버튼을 눌러 신호를 입력하세요</span>'}
+      </div>
+    </div>
+
+    <div id="fbArea">${S.answered?fbHTML(q):''}</div>
+
+    <div class="pad">
+      ${padKey('S','단음','<span class="s"></span>','약 1초','1 / S')}
+      ${padKey('L','장음','<span class="l"></span>','4~6초','2 / L')}
+      ${padKey('F','섬광','<span class="f">✦</span>','발광 약 1초','3 / F')}
+      ${padKey('B','종 1타','<span class="e">🔔</span>','분명히 한 번','4 / B')}
+      ${padKey('R','종 연타','<span class="e">🔔🔔🔔</span>','약 5초 빠르게','5 / R')}
+      ${padKey('G','징 연타','<span class="e" style="color:var(--gong)">◉◉◉</span>','약 5초 빠르게','6 / G')}
+    </div>
+    <div class="actions">
+      <button class="act" id="aUndo" ${S.answered?'disabled':''}>⌫ 지우기<small>Backspace</small></button>
+      <button class="act" id="aPlay">▶ 내 입력 듣기<small>Space</small></button>
+      <button class="act" id="aHint" ${S.answered?'disabled':''}>💡 힌트 / 정답<small>H</small></button>
+      <button class="act primary" id="aSubmit">${S.answered?'다음 문제 ▶':'확인 ✔'}<small>Enter</small></button>
+    </div>`;
+  document.querySelectorAll('.key').forEach(b=>b.addEventListener('click',()=>press(b.dataset.k)));
+  $('aUndo').onclick=undo;
+  $('aPlay').onclick=()=>playSeq(S.input,[...$('seqbox').querySelectorAll('.tk')]);
+  $('aHint').onclick=hintOrGiveUp;
+  $('aSubmit').onclick=enter;
+  bindFb();
+}
+function padKey(k,name,vis,sub,kbd){
+  return `<button class="key" data-k="${k}" ${S.answered?'disabled':''}><span class="kbd">${kbd}</span><span class="vis">${vis}</span>${name}<span class="sub">${sub}</span></button>`;
+}
+function fbHTML(q){
+  const ok=S.lastOk;
+  return `<div class="fb ${ok?'ok':'bad'}">
+    <h3>${ok?'✅ 정답입니다!':(S.gaveUp?'📖 정답 확인':'❌ 틀렸습니다')}</h3>
+    ${S.gaveUp?'':`<div class="row"><span class="lbl">내 입력</span><span class="mini">${S.input.length?seqHTML(S.input.join('')):'<span class="desc">(없음)</span>'}</span></div>`}
+    <div class="row"><span class="lbl">정답</span><span class="mini" id="ansSeq">${seqHTML(q.a)}${q.min5?'<span class="desc">+ …</span>':''}</span><span class="desc">${describe(q)}</span></div>
+    <div class="ex">${q.ex}</div>
+    <div class="fbbtns">
+      <button class="ghost" id="fbPlay">🔊 정답 신호 듣기</button>
+      ${ok?'':'<button class="ghost" id="fbRetry">↺ 다시 입력해 보기</button>'}
+    </div>
+  </div>`;
+}
+function bindFb(){
+  if(!S.answered) return;
+  const p=$('fbPlay'); if(p) p.onclick=()=>playSeq([...cur().a],[...$('ansSeq').querySelectorAll('.tk')]);
+  const r=$('fbRetry'); if(r) r.onclick=retry;
+}
+function renderSummary(){
+  const n=S.deck.length, pct=n?Math.round(S.roundCorrect/n*100):0;
+  $('stProg').textContent=`${n} / ${n}`; $('barFill').style.width='100%';
+  $('main').innerHTML=`
+    <div class="card sum">
+      <h2>🏁 라운드 완료</h2>
+      <div class="big">${S.roundCorrect} / ${n} <span style="font-size:20px;color:var(--mut)">(${pct}%)</span></div>
+      <div class="desc">${pct===100?'완벽합니다! 🎉':pct>=80?'훌륭해요. 틀린 문제만 한 번 더 확인해 보세요.':'신호표를 보고 틀린 문제를 다시 연습해 보세요.'}</div>
+      ${S.roundWrong.length?`<h4 style="margin:16px 0 0">틀린 문제 (${S.roundWrong.length})</h4>
+      <div class="wlist">${S.roundWrong.map(q=>`<div class="witem"><b style="color:var(--warn)">제${q.r}조${q.c}</b> · ${q.t}<br><span class="mini">${seqHTML(q.a)}</span> <span class="desc">${describe(q)}</span></div>`).join('')}</div>`:''}
+      <div class="fbbtns">
+        ${S.roundWrong.length?'<button class="act primary" id="sWrong" style="padding:12px 16px">↺ 틀린 문제만 다시</button>':''}
+        <button class="act" id="sNew" style="padding:12px 16px">🔀 새 라운드 (Enter)</button>
+      </div>
+    </div>`;
+  if($('sWrong')) $('sWrong').onclick=()=>startRound(S.roundWrong);
+  $('sNew').onclick=()=>startRound(pool());
+}
+
+/* ===================== 동작 ===================== */
+function press(k){
+  if(S.answered || S.idx>=S.deck.length) return;
+  if(S.input.length>=14) return;
+  S.input.push(k);
+  playTok(k);
+  const box=$('seqbox');
+  if(S.input.length===1) box.innerHTML='';
+  box.insertAdjacentHTML('beforeend',tokHTML(k));
+  const kb=document.querySelector(`.key[data-k="${k}"]`);
+  if(kb){ kb.classList.add('hit'); setTimeout(()=>kb.classList.remove('hit'),110); }
+}
+function undo(){
+  if(S.answered||!S.input.length) return;
+  S.input.pop();
+  const box=$('seqbox');
+  if(box.lastElementChild) box.lastElementChild.remove();
+  if(!S.input.length) box.innerHTML='<span class="placeholder">아래 버튼을 눌러 신호를 입력하세요</span>';
+}
+function clearInput(){
+  if(S.answered) return;
+  S.input=[]; $('seqbox').innerHTML='<span class="placeholder">아래 버튼을 눌러 신호를 입력하세요</span>';
+}
+function finish(ok,gaveUp){
+  const q=cur();
+  S.answered=true; S.lastOk=ok; S.gaveUp=!!gaveUp;
+  if(S.firstTry){
+    if(ok){ S.roundCorrect++; S.streak++; if(S.streak>S.best){S.best=S.streak; localStorage.setItem('colregBest',S.best);} }
+    else { S.streak=0; if(!S.roundWrong.includes(q)) S.roundWrong.push(q); }
+  }
+  render();
+  if(!ok) setTimeout(()=>{ const a=$('ansSeq'); if(a) playSeq([...q.a],[...a.querySelectorAll('.tk')]); },350);
+}
+function submit(){
+  if(!S.input.length){ const b=$('seqbox'); b.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:200}); return; }
+  finish(isCorrect(cur(),S.input));
+}
+function hintOrGiveUp(){
+  if(S.answered) return;
+  if(!S.hint){ S.hint=true; render(); return; }
+  finish(false,true);
+}
+function retry(){ S.input=[]; S.answered=false; S.firstTry=false; S.gaveUp=false; render(); }
+function next(){ S.idx++; resetQ(); render(); }
+function enter(){
+  if(S.idx>=S.deck.length) return startRound(pool());
+  S.answered?next():submit();
+}
+
+/* ===================== 키보드 / 버튼 ===================== */
+document.addEventListener('keydown',e=>{
+  if($('modal').classList.contains('open')){ if(e.code==='Escape') closeModal(); return; }
+  if(e.ctrlKey||e.metaKey||e.altKey) return;
+  if(KEYMAP[e.code]){ e.preventDefault(); press(KEYMAP[e.code]); return; }
+  switch(e.code){
+    case 'Backspace': e.preventDefault(); undo(); break;
+    case 'Escape': clearInput(); break;
+    case 'Enter': case 'NumpadEnter': e.preventDefault(); enter(); break;
+    case 'Space': e.preventDefault(); if(S.idx<S.deck.length) playSeq(S.input,[...$('seqbox').querySelectorAll('.tk')]); break;
+    case 'KeyH': hintOrGiveUp(); break;
+  }
+});
+$('tabs').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  S.mode=b.dataset.mode; startRound(pool());
+});
+$('btnMute').onclick=()=>{
+  muted=!muted; if(master) master.gain.value=muted?0:0.9;
+  $('btnMute').textContent=muted?'🔇 음소거':'🔊 소리';
+};
+function closeModal(){ $('modal').classList.remove('open'); }
+$('btnClose').onclick=closeModal;
+$('modal').addEventListener('click',e=>{ if(e.target.id==='modal') closeModal(); });
+$('btnTable').onclick=()=>{
+  const sec=(r,title)=>`<h4>${title}</h4><table><tr><th>조항</th><th>상황</th><th>신호</th></tr>${
+    QS.filter(q=>q.r===r).map(q=>`<tr><td class="cl">${q.c}</td><td>${q.t}</td><td><span class="mini">${seqHTML(q.a)}${q.min5?'<span class="desc">+…</span>':''}</span><br><span class="desc">${describe(q)}</span></td></tr>`).join('')
+  }</table>`;
+  $('tableBody').innerHTML=
+    sec(34,'제34조 조종신호 및 경고신호 (서로 시계 안)')+
+    `<p class="note">· 같은 선박에 기적이 100m 넘게 떨어져 여러 개 있으면 조종·경고신호에는 하나만 사용한다 (제34조(f)).</p>`+
+    sec(35,'제35조 제한된 시계 안에서의 음향신호')+
+    `<p class="note">· 길이 12m 이상 20m 미만 선박은 (g)·(h)의 종 신호 의무가 없으나, 하지 않으면 2분을 넘지 않는 간격으로 다른 유효한 음향신호를 울려야 한다.<br>
+     · 길이 12m 미만 선박은 위 신호 의무가 없으나, 하지 않으면 2분을 넘지 않는 간격으로 다른 유효한 음향신호를 울려야 한다.<br>
+     · 항행 중 신호 간격: 2분 이하 / 정박·좌초 종 신호 간격: 1분 이하.</p>`;
+  $('modal').classList.add('open');
+};
+
+startRound(pool());
+</script>
+<footer>
+  키보드: 1·S 단음 · 2·L 장음 · 3·F 섬광 · 4·B 종 1타 · 5·R 종 연타 · 6·G 징 연타 · Backspace 지우기 · Esc 모두 지우기 · Space 듣기 · Enter 확인/다음 · H 힌트(두 번 누르면 정답)<br>
+  재생 길이는 학습용으로 줄였습니다 (실제: 단음 약 1초, 장음 4~6초, 종·징 약 5초).
+</footer>
+</body>
+</html>
